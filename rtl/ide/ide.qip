@@ -1,0 +1,4 @@
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ide_rom.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ide_buf.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ide.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) disk_cache.sv]
