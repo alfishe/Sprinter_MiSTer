@@ -28,6 +28,7 @@ module ds12887a #(
 	input  logic  [7:0] nv_din,
 	output logic  [7:0] nv_dout,        // two clocks after nv_addr
 	output logic        nv_dirty,
+	output logic        nv_write,       // the machine writes a stored byte, also with the same value
 	input  logic        nv_saved
 );
 
@@ -56,6 +57,7 @@ logic [7:0] wdata;
 wire        wr_end = wr_q & ~wr;
 wire        rd_end = rd_q & ~rd;
 wire        is_time = addr == 7'h00 | addr == 7'h02 | addr == 7'h04 | (addr >= 7'h06 & addr <= 7'h09) | addr == 7'h32;
+assign      nv_write = wr_end & ~is_time & addr != 7'h0C & addr != 7'h0D;
 
 // ---- registers
 logic [6:0] sec, min, year, cent;
@@ -275,9 +277,9 @@ always @(posedge clk) begin
 			default:;
 		endcase
 		if (is_time) owned <= 1'b1;
-		else if (addr != 7'h0C & addr != 7'h0D) nv_dirty <= 1'b1;
 	end
 	if (nv_saved) nv_dirty <= 1'b0;
+	if (nv_write) nv_dirty <= 1'b1;
 	if (nv_we) case (nv_addr)
 		7'h01: al_s <= nv_din;
 		7'h03: al_m <= nv_din;

@@ -212,16 +212,16 @@ sprinter_fdd fdd
 ds12887a rtclock
 (
 	.clk, .reset(power_on), .as(cmos_as), .rd(cmos_rd), .wr(cmos_wr), .din(mdo[7:0]), .dout(cmos_q), .irq(), .rtc,
-	.nv_addr, .nv_we, .nv_din, .nv_dout, .nv_dirty, .nv_saved
+	.nv_addr, .nv_we, .nv_din, .nv_dout, .nv_dirty, .nv_write, .nv_saved
 );
 logic  [6:0] nv_addr;
 logic  [7:0] nv_din, nv_dout;
-logic        nv_we, nv_dirty, nv_saved;
+logic        nv_we, nv_dirty, nv_write, nv_saved;
 cmos_file battery
 (
 	.clk, .img_mounted(img_mounted[6]), .img_readonly, .img_size, .sd_rd(sd_rd[6]), .sd_wr(sd_wr[6]), .sd_ack(sd_ack[6]),
 	.sd_buff_addr, .sd_buff_dout, .sd_buff_din(cmos_buff_din), .sd_buff_wr,
-	.nv_addr, .nv_we, .nv_din, .nv_dout, .nv_dirty, .nv_saved, .busy(cmos_busy)
+	.nv_addr, .nv_we, .nv_din, .nv_dout, .nv_dirty, .nv_write, .nv_saved, .busy(cmos_busy)
 );
 assign de  = ~hblank & ~vblank;
 assign led = ide_active | |fdd_led;
