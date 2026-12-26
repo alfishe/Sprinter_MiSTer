@@ -29,7 +29,7 @@ Not there:
 * the memory contention of the Spectrum 128, +2 and +3: demos that count its clocks look wrong;
 * ISA cards, the printer, the modem port, the extended joystick protocol.
 
-The picture of the Game configuration is a reconstruction: its PLD source has not been published.
+The Game configuration has no AY, no beeper and no mouse, as on the real machine.
 
 ## Setup
 

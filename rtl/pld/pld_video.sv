@@ -6,10 +6,10 @@
 // the PLD takes a picture byte in the middle of the next period; the block RAM here has it ready by then, and the
 // capture registers update on the same edges as in the PLD.
 //
-// The Game configuration: every square is a picture of 320 x 256 points and 256 colours from any byte of a virtual screen
-// of 1024 x 256. No source of it exists; this is a reconstruction from its programs' documentation and the pictures of
-// GAME_00. A square with mode0[2] loads mode3 into a register when the beam leaves it: 15-point shifts in both directions of
-// the grid from the next square on. A mode word is read for every pixel, in the same access.
+// The Game configuration works as the one in GAME_00.ACX: the same pipeline, but every square is a picture, one byte a
+// pixel, from any place of a virtual screen of 1024 x 256. The grid of squares moves against the beam by 0 to 15 pixels
+// each way: a square with mode0[2] loads mode3 into the offsets when the beam leaves the character. The sums have 9 bits
+// and do not wrap at the end of a line or frame. rgmod[2] blanks the screen.
 //
 // VRAM lanes: byte address 0 of a word is lane 3, 1 is lane 2, 2 is lane 1, 3 is lane 0.
 //
@@ -46,6 +46,7 @@ module pld_video
 	input  logic  [5:0] zxs,            // G_LINE
 	input  logic        scr128,
 	input  logic        mode_page,      // RGMOD0
+	input  logic        screen_off,     // RGMOD2, in Game only
 	input  logic  [2:0] border,
 
 	output logic        intt,           // INT position, active low
@@ -154,27 +155,23 @@ wire  [2:0] m_ctv = mode2[2] ? {mode2[1], ctv[2:1]} : ctv[2:0];
 wire  [2:0] m_ct  = mode2[2] ? {mode2[0], ~ct[5:4]} : {ct[5], ~ct[4:3]};
 logic [17:0] sva, sva_d;
 
-// Game: the grid. gx and gy are the place in it of the pixel after this one, g_sub and g_row the place in its square of the
-// pixel whose mode word was read last
-logic  [7:0] grid;
-logic signed [10:0] gx1;
-logic  [9:0] gy1;
-logic  [8:0] gx, gy;
-logic  [2:0] g_sub, g_row;
-wire   [9:0] g_col  = {mode0[1:0], mode1} + 10'(g_sub);
-wire   [7:0] g_line = mode2 + 8'(g_row);
-wire         g_bord = mode0[7:5] == 3'b111;
-always_ff @(posedge clk) begin
-	gx1 <= $signed({2'b00, cth, ct[5:3]}) - 11'sd7 + $signed({7'd0, grid[3:0]});
-	gx  <= gx1 < 0 ? 9'(gx1 + 11'sd448) : gx1 >= 11'sd448 ? 9'(gx1 - 11'sd448) : gx1[8:0];
-	gy1 <= {1'b0, ctv} + 10'(grid[7:4]);
-	gy  <= gy1 >= 10'd320 ? 9'(gy1 - 10'd320) : gy1[8:0];
-	if (por) {grid, g_sub, g_row} <= '0;
+// Game: the place of the beam in the grid. g_x is one pixel late, so the mode word loaded at g_x = 7 is the one of the next square
+logic  [7:0] offs;
+logic  [8:0] gy;
+logic  [5:0] g_sq;
+logic  [2:0] g_x;
+wire   [8:0] g_sum  = {cth, ct[5:3]} + 9'(offs[3:0]);
+wire   [9:0] g_col  = {mode0[1:0], mode1} + 10'(g_x);
+wire   [7:0] g_line = mode2 + 8'(gy[2:0]);
+always_ff @(posedge clk)
+	if (por) {offs, g_sq, g_x, gy} <= '0;
 	else if (ce_r) begin
-		if (vcm == 3'd3) {g_sub, g_row} <= {gx[2:0], gy[2:0]};
-		if (vcm == 3'd5 & mode0[2] & g_sub == 3'd7) grid <= mode3;
+		g_sq <= g_sum[8:3];
+		if (ct_e) g_x <= g_sum[2:0];
+		gy <= ctv + 9'(offs[7:4]);
+		if (cth_e & mode0[2]) offs <= mode3;
 	end
-end
+wire   [2:0] m_x = game ? g_x : ct[5:3];              // the pixel in its square
 
 always_comb begin
 	sva_d[9:6] = mode0[3:0];
@@ -194,6 +191,7 @@ end
 logic [17:0] vla;
 logic  [7:0] brva;
 logic  [2:0] rbrva;
+logic        m5_q;                                    // in Game the picture takes the new kind of square one pixel later
 logic        tsn_w3;
 assign va  = vla[17:2];
 assign v_d = {vxd[7:0], vxd[15:8], vxd[7:0], vxd[15:8]};
@@ -235,9 +233,9 @@ always_ff @(posedge clk)
 					v_we_n <= mxwe;
 				end
 				2'd3: begin
-					vla     <= game ? {mode_page, gx[8:3], 3'b111, gy[8:3], 2'b00} : {mode_page, cth, ct5, 2'b11, ctv[8:3], 2'b00};
-					wr_pic  <= mode0[5];
-					wr_mode <= ~game & ~(ct[5:3] == 3'd7) & ~(ct4 & ct3 & ~mode0[5]);
+					vla     <= game ? {mode_page, g_sq, g_x[2], 2'b11, gy[8:3], 2'b00} : {mode_page, cth, ct5, 2'b11, ctv[8:3], 2'b00};
+					wr_pic  <= game ? m5_q : mode0[5];
+					wr_mode <= ~(m_x == 3'd7) & ~(m_x[1:0] == 2'd3 & ~mode0[5]);
 				end
 			endcase
 			lwr_pic <= wr_pic;
@@ -250,7 +248,7 @@ always_ff @(posedge clk)
 logic [31:0] d_pic;
 logic  [1:0] sel;
 logic  [7:0] sr, dcol_q, d_picx;
-logic        intt_q, bord, inttx, bord_pic, x_text, x_wide, ld_a, ld_b;
+logic        intt_q, bord, inttx, inttx_q, bord_pic, x_text, x_wide, ld_a, ld_b;
 logic  [1:0] x_mode;
 logic  [7:0] brva_d;
 logic        rb10_q;
@@ -265,7 +263,8 @@ always_comb
 wire  [7:0] dcol = blank ? 8'h00 : dcol_q;
 wire        ld_pic = mode0[5] ? ld_a : ld_b;
 wire        col_end = ce_r & ~lwr_col;                // LWR_COL rises: it is low for one period
-assign intt  = ct5 & ~ct5_q ? ~(inttx & ctv[2:0] == 3'd7) : intt_q;
+// Its rising edge is the interrupt: after the last line of a marked square; in Game after each of the eight
+assign intt  = ct5 & ~ct5_q ? game ? inttx | ~inttx_q : ~(inttx & ctv[2:0] == 3'd7) : intt_q;
 assign rbrva = {bord | rb10_q, rb98_q & {2{~bord}}};
 always_comb
 	if (x_wide)   brva_d = dcol;
@@ -274,34 +273,29 @@ always_comb
 
 always_ff @(posedge clk)
 	if (por) begin
-		{d_pic, sel, sr, dcol_q, bord, inttx, bord_pic, x_text, x_wide, x_mode, ld_a, ld_b, brva, rb10_q, rb98_q} <= '0;
-		{blank, intt_q} <= 2'b00;
+		{d_pic, sel, sr, dcol_q, bord, inttx, bord_pic, x_text, x_wide, x_mode, m5_q, ld_a, ld_b, brva, rb10_q, rb98_q} <= '0;
+		{blank, intt_q, inttx_q} <= 3'b000;
 	end else begin
 		dcol_q <= dcol;
 		{rb10_q, rb98_q} <= rbrva;
 		if (ce_f) d_pic <= v_q;
 		intt_q <= intt;
+		if (ct5 & ~ct5_q) inttx_q <= inttx;
 		if (ce_r) begin
 			sel  <= vla[1:0];
-			ld_a <= ct[5:3] == 3'd0;
-			ld_b <= ct[4:2] == 3'd0;
+			ld_a <= m_x == 3'd0;
+			ld_b <= {m_x[1:0], ct2} == 3'd0;
 			if (~lwr_pic) sr <= ld_pic ? d_picx : {sr[6:0], 1'b0};
 			if (~wr_pic)  bord_pic <= mode0[7:4] == 4'hF;
 			if (col_end) begin
-				if (~blank) dcol_q <= bord_pic ? {2'b00, border, border} : d_picx;   // a clear that ends here still wins
+				if (~blank) dcol_q <= (game ? bord : bord_pic) ? {2'b00, border, border} : d_picx;   // a clear that ends here still wins
 				bord   <= mode0[7:4] == 4'hF;
-				blank  <= bord & mode0[3] & mode0[2];
+				blank  <= bord & mode0[3] & mode0[2] | game & screen_off;
 				inttx  <= bord & mode0[3] & mode0[2] & mode0[0];
 				x_mode <= mode0[7:6];
+				m5_q   <= mode0[5];
 				x_text <= mode0[4];
 				x_wide <= mode0[4] | mode0[5];
-				if (game) begin
-					dcol_q <= g_bord ? {2'b00, border, border} : d_picx;
-					bord   <= g_bord;
-					blank  <= g_bord & mode0[3] & mode0[2];
-					inttx  <= g_bord & mode0[3] & mode0[2] & mode0[0];
-					{x_text, x_wide} <= 2'b01;
-				end
 			end
 			brva <= brva_d;
 			if (~bord) {rb10_q, rb98_q} <= x_text ? {1'b1, ctf[4] & ~blank, sr[7]} : {1'b0, x_mode};

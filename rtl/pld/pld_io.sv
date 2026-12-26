@@ -8,6 +8,7 @@ module pld_io
 	input  logic        clk,            // 84 MHz
 	input  logic        ce_r,
 	input  logic        por,            // at least 34 clk
+	input  logic        game,           // the Game configuration has no AY, beeper and mouse
 	input  logic        nreset,
 	input  logic        nres,           // DECODE./RES
 
@@ -112,16 +113,22 @@ always_ff @(posedge clk)
 logic [1:0] mouse_k;
 pld_mouse mouse_rx (.clk, .ce_r, .por, .line(cth[5]), .mouse_d, .out_x(mouse_x), .out_y(mouse_y), .out_k(mouse_k));
 
-always_comb
+always_comb begin
 	case ({a[10], a[8]})
 		2'b01:   kemps = mouse_x[7:0];
 		2'b11:   kemps = ~mouse_y[7:0];
 		default: kemps = {6'h3F, ~mouse_k[0], ~mouse_k[1]};
 	endcase
+	if (game) kemps = 8'hFF;
+end
 
 // ---- AY
 logic sel90, sel91, a_wr, d_wr;
-logic [9:0] ay_l, ay_r;
+logic [9:0] ay_l, ay_r, ch_l, ch_r;
+logic [7:0] ay_q;
+logic [3:0] ch_a, ch_b, ch_c;
+assign ay_do = ay_q | {8{game}};
+assign {ay_l, ay_r, lvl_a, lvl_b, lvl_c} = {ch_l, ch_r, ch_a, ch_b, ch_c} & {32{~game}};
 wire  a_wr_d = niom | nwr | ~sel90;
 always_ff @(posedge clk)
 	if (por) {sel90, sel91, a_wr, d_wr} <= '0;
@@ -135,7 +142,7 @@ always_ff @(posedge clk)
 pld_ay ay
 (
 	.clk, .ce_r, .por, .nreset, .ay_t({cth[2:0], ct}), .d_wr, .a_wr, .a_wr_d, .d(di), .beeper(border[4]),
-	.dout(ay_do), .lvl_a, .lvl_b, .lvl_c, .ch_l(ay_l), .ch_r(ay_r)
+	.dout(ay_q), .lvl_a(ch_a), .lvl_b(ch_b), .lvl_c(ch_c), .ch_l, .ch_r
 );
 
 // ---- Covox-Blaster

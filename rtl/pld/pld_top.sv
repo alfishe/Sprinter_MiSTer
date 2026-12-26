@@ -76,19 +76,19 @@ pld_video video
 (
 	.clk, .ce_r, .ce_f, .por, .game, .nreset, .nres, .ct(vct), .cth, .ctv, .ctf, .sync_h, .sync_v, .hold,
 	.wr_n(vram_wr_n), .cas, .ga, .ao(ao[9:0]), .mdo, .double_cas, .zx_sa(sp_sa),
-	.zx_screen(sp_scr & ~(a[13] & ~g_line[7]) & ~g_line[6] & ~all_mode[0]), .zxs(g_line[5:0]), .scr128,
-	.mode_page(rgmod[0]), .border(border[2:0]), .intt, .va, .v_we, .v_d, .v_q, .pix_ce, .blank, .copy_h
+	.zx_screen(sp_scr & ~(a[13] & ~g_line[7]) & ~g_line[6] & (game ? all_mode[3] : ~all_mode[0])), .zxs(g_line[5:0]), .scr128,
+	.mode_page(rgmod[0]), .screen_off(rgmod[2]), .border(border[2:0]), .intt, .va, .v_we, .v_d, .v_q, .pix_ce, .blank, .copy_h
 );
 
 pld_io io
 (
-	.clk, .ce_r, .por, .nreset, .nres, .ct(vct), .cth, .ctv8(ctv[8]), .intt, .a, .di, .di_q, .nio, .nwr, .nm1, .niom, .niowr,
-	.dcpp, .typ0, .page(page_lo), .mdo, .mc_write, .cas, .acc_dir1, .key_int_ena(all_mode[0] & all_mode[3]),
+	.clk, .ce_r, .por, .game, .nreset, .nres, .ct(vct), .cth, .ctv8(ctv[8]), .intt, .a, .di, .di_q, .nio, .nwr, .nm1, .niom, .niowr,
+	.dcpp, .typ0, .page(page_lo), .mdo, .mc_write, .cas, .acc_dir1, .key_int_ena(all_mode[0] & (all_mode[3] | game)),
 	.kbd_clk, .kbd_dat, .tape, .mouse, .keys, .kemps, .ay_do, .turbo_hand, .vga_switch, .kb_reset, .int_x,
 	.border, .hold, .rgmod, .mouse_x, .mouse_y, .reset_mute, .lvl_a, .lvl_b, .lvl_c, .dac, .dac_l, .dac_r, .dac_step, .dac_rate, .blaster,
 	.audio_l, .audio_r
 );
 
-assign beeper = border[4];
+assign beeper = border[4] & ~game;
 
 endmodule
