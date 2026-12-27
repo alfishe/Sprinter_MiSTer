@@ -16,8 +16,8 @@ module hq_mix
     input  wire signed [31:0] ay_l, // Q4.28, 1.0 = full scale
     input  wire signed [31:0] ay_r,
 
-    input  wire signed [26:0] pcm_l,    // sums over a sample: 384 x a signed value, 32768 = full scale; valid with ce_gen
-    input  wire signed [26:0] pcm_r,
+    input  wire signed [30:0] pcm_l,    // sums over a sample: 384 x a signed value, 32768 = full scale; valid with ce_gen
+    input  wire signed [30:0] pcm_r,
     input  wire        [8:0]  beep,     // clocks of 384 with the beeper high
 
     output reg  signed [15:0] out_l,
@@ -27,7 +27,7 @@ module hq_mix
 // ---------------------------------------------------------------------------
 // Step sources, already averaged over the sample: PCM full scale = 0.5, beeper 0.176 (level 13 of the PLD's table)
 // ---------------------------------------------------------------------------
-reg signed [37:0] p_l, p_r;
+reg signed [41:0] p_l, p_r;
 reg signed [31:0] p_b;
 reg signed [31:0] src_l, src_r;
 reg [1:0] src_sr;
@@ -44,8 +44,8 @@ always @(posedge clk) begin
     p_r <= pcm_r * 11'sd683;
     p_b <= $signed({1'b0, beep}) * 32'sd122880;
     if (src_sr[0]) begin
-        src_l <= 32'(p_l >>> 6) + p_b;
-        src_r <= 32'(p_r >>> 6) + p_b;
+        src_l <= sat32(38'(p_l >>> 6) + 38'(p_b));
+        src_r <= sat32(38'(p_r >>> 6) + 38'(p_b));
     end
 end
 

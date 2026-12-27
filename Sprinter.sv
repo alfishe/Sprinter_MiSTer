@@ -87,6 +87,10 @@ localparam CONF_STR = {
 	"P4O[35],ISA Slot 1,ZX-Bus Adapter,Empty;",
 	"D1P4O[36],General Sound,2 MB,Off;",
 	"D2P4O[38:37],General Sound Level,0dB,+6dB,-6dB,-12dB;",
+	"P4-;",
+	"P4O[39],ISA Slot 2,MoonSound,Empty;",
+	"D3P4O[41:40],MoonSound Level,0dB,+6dB,-6dB,-12dB;",
+	"D3P4FC1,ROM,Load Wave ROM;",
 
 	"-;",
 	"FC0,ROM,Load BIOS;",
@@ -100,7 +104,7 @@ localparam CONF_STR = {
 
 wire   [1:0] buttons;
 wire [127:0] status;
-wire         ioctl_download, ioctl_wr, rom_busy;
+wire         ioctl_download, ioctl_wr, rom_busy, wave_busy;
 wire  [15:0] ioctl_index;
 wire  [26:0] ioctl_addr;
 wire   [7:0] ioctl_dout;
@@ -144,14 +148,14 @@ hps_io #(.CONF_STR(CONF_STR), .PS2DIV(5600), .VDNUM(7)) hps_io
 
 	.buttons,
 	.status,
-	.status_menumask({13'd0, status[35] | status[36], status[35], status[16]}),
+	.status_menumask({12'd0, status[39], status[35] | status[36], status[35], status[16]}),
 
 	.ioctl_download,
 	.ioctl_index,
 	.ioctl_wr,
 	.ioctl_addr,
 	.ioctl_dout,
-	.ioctl_wait(rom_busy),
+	.ioctl_wait(rom_busy | wave_busy),
 
 	.ps2_kbd_clk_out(kbd_clk),
 	.ps2_kbd_data_out(kbd_dat),
@@ -175,19 +179,21 @@ hps_io #(.CONF_STR(CONF_STR), .PS2DIV(5600), .VDNUM(7)) hps_io
 	.sd_buff_wr
 );
 
-wire clk_sys, clk_aud, pll_locked;
+wire clk_sys, clk_aud, clk_opl, pll_locked;
 pll pll
 (
 	.refclk(CLK_50M),
 	.rst(0),
 	.outclk_0(clk_sys),
 	.outclk_1(clk_aud),
+	.outclk_2(clk_opl),
 	.locked(pll_locked)
 );
 
 // Without a BIOS there is nothing to run
 reg  rom_loaded = 0;
-wire rom_download = ioctl_download & ioctl_index[5:0] == 0;
+wire rom_download  = ioctl_download & ioctl_index == 0;
+wire wave_download = ioctl_download & (ioctl_index[5:0] == 1 | ioctl_index == 16'h40);   // menu or boot1.rom
 always @(posedge clk_sys) if (rom_download) rom_loaded <= 1;
 
 reg power_on = 1;
@@ -246,6 +252,14 @@ sprinter sprinter
 	.isa_adapter(~status[35]),
 	.gs_on(~status[36]),
 	.gs_level(status[38:37]),
+	.clk_opl,
+	.ms_on(~status[39]),
+	.ms_level(status[41:40]),
+	.wave_load(wave_download),
+	.wave_wr(ioctl_wr),
+	.wave_a(ioctl_addr[20:0]),
+	.wave_d(ioctl_dout),
+	.wave_busy,
 	.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE,
 
 	.SDRAM_DQ, .SDRAM_A, .SDRAM_BA, .SDRAM_DQML, .SDRAM_DQMH, .SDRAM_nCS, .SDRAM_nCAS, .SDRAM_nRAS, .SDRAM_nWE,

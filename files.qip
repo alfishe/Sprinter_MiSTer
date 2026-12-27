@@ -39,6 +39,11 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/rtc/cmos_file.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/isa_bus.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/gs.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/gs_mem.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/ddr_arb.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/opl4/opl3.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/opl4/opl4_wave.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/opl4/opl4_mem.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/moonsound.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sprinter.sv
 set_global_assignment -name SDC_FILE Sprinter.sdc
 set_global_assignment -name SYSTEMVERILOG_FILE Sprinter.sv

@@ -16,7 +16,7 @@ module hq_sprinter
 	input  logic  [4:0] dac_rate,
 	input  logic        blaster,        // dac switches between the sides: take the samples as they are
 	input  logic        beeper,
-	input  logic signed [16:0] card_l, card_r,  // General Sound, 32768 = as loud as a full-scale Blaster
+	input  logic signed [20:0] card_l, card_r,  // cards in the ISA slots, 32768 = as loud as a full-scale Blaster
 
 	input  logic        smooth,         // straight lines between Blaster samples instead of steps
 	input  logic  [1:0] dac_table,      // 0 Sprinter, 1 AY, 2 YM
@@ -36,7 +36,7 @@ logic signed [16:0] d_l, d_r;
 logic signed [33:0] ip_l, ip_r;
 logic signed [24:0] acc, c_l, c_r;
 logic         [8:0] acc_b, c_b;
-logic signed [25:0] acc_cl, acc_cr, c_cl, c_cr;
+logic signed [29:0] acc_cl, acc_cr, c_cl, c_cr;
 logic        [11:0] c_lvl;
 logic               tgl = 0;
 assign s_now = {~dac[15], dac[14:0]};
@@ -78,11 +78,11 @@ always_ff @(posedge clk_sys) begin
 		acc   <= 25'(s_now);
 		acc_b <= 9'(beeper);
 		{c_cl, c_cr}     <= {acc_cl, acc_cr};
-		{acc_cl, acc_cr} <= {26'(card_l), 26'(card_r)};
+		{acc_cl, acc_cr} <= {30'(card_l), 30'(card_r)};
 	end else begin
 		acc   <= acc + 25'(s_now);
-		acc_cl <= acc_cl + 26'(card_l);
-		acc_cr <= acc_cr + 26'(card_r);
+		acc_cl <= acc_cl + 30'(card_l);
+		acc_cr <= acc_cr + 30'(card_r);
 		if (acc_b != '1) acc_b <= acc_b + 9'(beeper);
 	end
 end
@@ -92,7 +92,7 @@ end
 logic         [1:0] rst_s = '1;
 logic         [7:0] n;
 logic               fresh, ce, ce_gen;
-logic signed [26:0] pcm_l, pcm_r;
+logic signed [30:0] pcm_l, pcm_r;
 logic         [8:0] beep;
 logic        [11:0] lvl;
 wire rst = rst_s[1];
@@ -103,8 +103,8 @@ always_ff @(posedge clk_aud) begin
 	fresh <= take;
 	if (take) begin
 		{beep, lvl} <= {c_b, c_lvl};
-		pcm_l <= 27'(c_l) + 27'(c_cl);
-		pcm_r <= 27'(c_r) + 27'(c_cr);
+		pcm_l <= 31'(c_l) + 31'(c_cl);
+		pcm_r <= 31'(c_r) + 31'(c_cr);
 		n <= '0;
 	end else if (n != '1) n <= n + 8'd1;
 	ce_gen <= fresh;

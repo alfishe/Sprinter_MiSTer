@@ -19,6 +19,7 @@ DSS boots from a hard disk, a floppy or a CD. DOOM II, the demo Don't Blink, pro
 * Sound: AY-3-8910, beeper, Covox, Covox-Blaster. *HQ Audio* in the menu adds oversampling and filters; switched
   off, the sound is that of the board.
 * General Sound with 2 MB on a ZX-bus adapter in ISA slot 1, for `PROPLAY.EXE` and other programs that use the slot.
+* MoonSound (OPL4: FM and 24 wave voices, 1 MB of sample RAM) in ISA slot 2. The wave ROM YRW801 is not included.
 * Two floppy drives: 720 KB and 1.44 MB images, TRD.
 * Two IDE channels with four hard disks or CD-ROMs.
 * PS/2 keyboard, serial mouse (also as a Kempston mouse), Kempston joystick, clock and CMOS memory.
@@ -52,7 +53,7 @@ The Game configuration has no AY, no beeper and no mouse, as on the real machine
 | Video: Vertical Crop | 270 lines on 1080p and 2160p screens, so every line gets the same height |
 | Audio | stereo mix, *HQ Audio* and its settings |
 | Drives | hard disk or CD-ROM for each IDE slot (IDE 2 master is a CD-ROM by default), write protection of the floppies |
-| Expansion | the ZX-bus adapter in ISA slot 1, the General Sound on it and its level. Both are on by default |
+| Expansion | the ZX-bus adapter in ISA slot 1 with the General Sound, the MoonSound in slot 2, their levels, the wave ROM of the MoonSound. The cards are on by default |
 | Load BIOS | another BIOS image for this session |
 | Fast start | skips the loading of the PLD after power-on and reset |
 | Turbo switch | the turbo switch of the board |
@@ -78,6 +79,7 @@ Quartus 17.0: open `Sprinter.qpf` and compile.
   from the transistor netlist of the Z80.
 * General Sound: firmware 1.05b by Stinger, psb and Evgeny Muchkin,
   [gs-firmware](https://github.com/psbhlw/gs-firmware), with the shorter start-up test.
+* MoonSound: `opl3.sv` and `opl4_wave.sv` by Molekula from [MSX_MiSTer](https://github.com/MiSTer-devel/MSX_MiSTer), GPL-3.0.
 * Floppy controller: based on `wd1793.sv` by Viacheslav Slavinsky and Sorgelig.
 * Framework: [MiSTer](https://github.com/MiSTer-devel/Template_MiSTer).
 
