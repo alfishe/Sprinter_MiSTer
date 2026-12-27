@@ -39,8 +39,10 @@ The Game configuration has no AY, no beeper and no mouse, as on the real machine
 2. Put `boot.rom` from the [release](https://github.com/alfishe/Sprinter_MiSTer/releases) into `games/Sprinter`; the
    machine does not start without it. It is BIOS 3.06 Hotfix 2. Other 256 KB images work too, but 3.04 does not boot
    DSS 1.71 from a hard disk.
-3. Mount a system disk from the menu: a hard disk image, a floppy or a CD.
-4. For the BIOS settings to survive, mount a file of 512 zero bytes with the extension `.nvm` as *CMOS*:
+3. For the wave voices of the MoonSound put its wave ROM YRW801 (2 MB, not in the release) into `games/Sprinter` as
+   `boot1.rom`, or load it from the menu. Its FM part works without it.
+4. Mount a system disk from the menu: a hard disk image, a floppy or a CD.
+5. For the BIOS settings to survive, mount a file of 512 zero bytes with the extension `.nvm` as *CMOS*:
    `dd if=/dev/zero of=cmos.nvm bs=512 count=1`.
 
 ## Menu
