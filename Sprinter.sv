@@ -23,7 +23,7 @@ assign ADC_BUS  = 'Z;
 assign USER_OUT = '1;
 assign {UART_RTS, UART_TXD, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
-assign {DDRAM_CLK, DDRAM_BURSTCNT, DDRAM_ADDR, DDRAM_DIN, DDRAM_BE, DDRAM_RD, DDRAM_WE} = '0;
+assign DDRAM_CLK = clk_sys;
 
 assign VGA_F1 = 0;
 assign VGA_SCALER    = 0;
@@ -82,6 +82,12 @@ localparam CONF_STR = {
 	"P3O[10],IDE 2 master,CD-ROM,Hard disk;",
 	"P3O[11],IDE 2 slave,Hard disk,CD-ROM;",
 
+	"P4,Expansion;",
+	"P4-;",
+	"P4O[35],ISA Slot 1,ZX-Bus Adapter,Empty;",
+	"D1P4O[36],General Sound,2 MB,Off;",
+	"D2P4O[38:37],General Sound Level,0dB,+6dB,-6dB,-12dB;",
+
 	"-;",
 	"FC0,ROM,Load BIOS;",
 	"O[1],Fast start,Off,On;",
@@ -138,7 +144,7 @@ hps_io #(.CONF_STR(CONF_STR), .PS2DIV(5600), .VDNUM(7)) hps_io
 
 	.buttons,
 	.status,
-	.status_menumask({15'd0, status[16]}),
+	.status_menumask({13'd0, status[35] | status[36], status[35], status[16]}),
 
 	.ioctl_download,
 	.ioctl_index,
@@ -236,6 +242,11 @@ sprinter sprinter
 	.ay_voicing(status[34:32] == 3'd0 ? 3'd1 : status[34:32] == 3'd1 ? 3'd0 : status[34:32]),
 	.audio_l,
 	.audio_r,
+
+	.isa_adapter(~status[35]),
+	.gs_on(~status[36]),
+	.gs_level(status[38:37]),
+	.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE,
 
 	.SDRAM_DQ, .SDRAM_A, .SDRAM_BA, .SDRAM_DQML, .SDRAM_DQMH, .SDRAM_nCS, .SDRAM_nCAS, .SDRAM_nRAS, .SDRAM_nWE,
 	.SDRAM_CKE, .SDRAM_CLK

@@ -36,6 +36,9 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/fdd/fdd_image.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/fdd/sprinter_fdd.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rtc/ds12887a.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rtc/cmos_file.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/isa_bus.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/gs.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/isa/gs_mem.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sprinter.sv
 set_global_assignment -name SDC_FILE Sprinter.sdc
 set_global_assignment -name SYSTEMVERILOG_FILE Sprinter.sv

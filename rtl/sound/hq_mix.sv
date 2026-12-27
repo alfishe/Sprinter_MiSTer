@@ -16,8 +16,8 @@ module hq_mix
     input  wire signed [31:0] ay_l, // Q4.28, 1.0 = full scale
     input  wire signed [31:0] ay_r,
 
-    input  wire signed [24:0] pcm_l,    // sums over a sample: 384 x a signed 16-bit value; valid with ce_gen
-    input  wire signed [24:0] pcm_r,
+    input  wire signed [26:0] pcm_l,    // sums over a sample: 384 x a signed value, 32768 = full scale; valid with ce_gen
+    input  wire signed [26:0] pcm_r,
     input  wire        [8:0]  beep,     // clocks of 384 with the beeper high
 
     output reg  signed [15:0] out_l,
@@ -27,7 +27,7 @@ module hq_mix
 // ---------------------------------------------------------------------------
 // Step sources, already averaged over the sample: PCM full scale = 0.5, beeper 0.176 (level 13 of the PLD's table)
 // ---------------------------------------------------------------------------
-reg signed [35:0] p_l, p_r;
+reg signed [37:0] p_l, p_r;
 reg signed [31:0] p_b;
 reg signed [31:0] src_l, src_r;
 reg [1:0] src_sr;

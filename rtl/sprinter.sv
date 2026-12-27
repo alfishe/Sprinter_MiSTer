@@ -56,6 +56,19 @@ module sprinter
 	input  logic  [3:0] ay_room,
 	output logic signed [15:0] audio_l, audio_r,
 
+	input  logic        isa_adapter,    // the ZX-bus adapter is in ISA slot 1
+	input  logic        gs_on,          // with a General Sound on it
+	input  logic  [1:0] gs_level,       // 0, +6, -6, -12 dB
+	input  logic        DDRAM_BUSY,
+	output logic  [7:0] DDRAM_BURSTCNT,
+	output logic [28:0] DDRAM_ADDR,
+	input  logic [63:0] DDRAM_DOUT,
+	input  logic        DDRAM_DOUT_READY,
+	output logic        DDRAM_RD,
+	output logic [63:0] DDRAM_DIN,
+	output logic  [7:0] DDRAM_BE,
+	output logic        DDRAM_WE,
+
 	inout  wire  [15:0] SDRAM_DQ,
 	output logic [12:0] SDRAM_A,
 	output logic  [1:0] SDRAM_BA,
@@ -120,7 +133,7 @@ bus_t b;
 assign b = pipe[CPU_OUT_DELAY];
 
 // ---- PLD
-logic        ce_f, mc_type, blk_c, double_cas, we_n, cs_rom, cs_fast, wr_awg, pld_oe, int_x, pix_ce, lines_312, rd_kmps;
+logic        ce_f, mc_type, blk_c, double_cas, we_n, cs_rom, cs_fast, cs_cash, cs_isa, wr_awg, pld_oe, int_x, pix_ce, lines_312, rd_kmps;
 logic  [2:0] ct;
 logic [11:0] ma, row, col;
 logic  [1:0] mca;
@@ -134,7 +147,7 @@ pld_top pld
 	.clk, .por, .game, .ce_f, .ct, .cen_p(pcen_p), .cen_n(pcen_n), .nreset, .reset_out, .int_x,
 	.a(b.a), .di(bus), .dout(pld_do), .d_oe(pld_oe), .nio(b.io), .nrd(b.rd), .nwr(b.wr), .nmr(b.mr), .nrf(b.rf), .nm1(b.m1), .nwait,
 	.mc_type, .double_cas, .blk_c, .we_out(we_n), .row, .col, .mca, .mdi(ram_q), .mdo, .mdo_d,
-	.cs_rom, .cs_cash(), .cs_isa(), .cs_fast, .ra, .ma, .wr_awg, .wr_dwg(), .rd_kmps, .wr_port(), .turbo(), .md_in, .dcpp,
+	.cs_rom, .cs_cash, .cs_isa, .cs_fast, .ra, .ma, .wr_awg, .wr_dwg(), .rd_kmps, .wr_port(), .turbo(), .md_in, .dcpp,
 	.turbo_inv, .kbd_clk(kclk), .kbd_dat(kdat), .tape, .mouse, .sync_h, .sync_v, .tape_out, .blank(), .pix_ce,
 	.va, .v_we, .v_d, .v_q, .reset_mute(1'b1), .lvl_a, .lvl_b, .lvl_c, .dac, .dac_l, .dac_r, .dac_step, .dac_rate, .blaster, .beeper,
 	.audio_l(board_l), .audio_r(board_r)
@@ -250,6 +263,32 @@ sdram sdram
 	.SDRAM_DQ, .SDRAM_A, .SDRAM_BA, .SDRAM_DQML, .SDRAM_DQMH, .SDRAM_nCS, .SDRAM_nCAS, .SDRAM_nRAS, .SDRAM_nWE, .SDRAM_CKE, .SDRAM_CLK
 );
 
+// ---- ISA slots. /RESET does not go to them: BIOS or program use RESET DRV. The reset button clears the card, too
+logic        isa_rd, zx_rd, zx_wr, zx_reset, gs_reset;
+logic  [7:0] isa_q, zx_a, zx_d, zx_q, gs_q;
+isa_bus isa
+(
+	.clk, .power_on, .slot1_on(isa_adapter), .cs_isa(cs_isa | por), .cs_cash(cs_cash | por), .ra, .a(b.a[13:0]), .d(b.d), .nrd(b.rd), .nwr(b.wr),
+	.rd_sel(isa_rd), .q(isa_q), .zx_a, .zx_d, .zx_rd, .zx_wr, .zx_reset, .zx_q
+);
+wire gs_in = isa_adapter & gs_on;
+assign zx_q = gs_in ? gs_q : 8'hFF;
+always_ff @(posedge clk) gs_reset <= power_on | reset | ~gs_in | zx_reset;
+logic signed [14:0] gs_l, gs_r;
+logic        [20:0] gm_a;
+logic         [7:0] gm_d, gm_q;
+logic               gm_rd, gm_wr, gm_ack;
+gs gs
+(
+	.clk, .reset(gs_reset), .a(zx_a), .d(zx_d), .rd(zx_rd), .wr(zx_wr), .q(gs_q), .out_l(gs_l), .out_r(gs_r),
+	.mem_a(gm_a), .mem_d(gm_d), .mem_rd(gm_rd), .mem_wr(gm_wr), .mem_ack(gm_ack), .mem_q(gm_q)
+);
+gs_mem gs_mem
+(
+	.clk, .a(gm_a), .d(gm_d), .rd(gm_rd), .wr(gm_wr), .ack(gm_ack), .q(gm_q),
+	.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE
+);
+
 // ---- CPU data bus. The CPU holds its data for a while after /WR, the PLD takes them there (PORT_Y, AY)
 logic  [2:0] wr_hold;
 logic  [7:0] wr_data;
@@ -263,6 +302,7 @@ always_comb
 	else if (pld_oe & ~por)        bus = pld_do;
 	else if (rom_sel & ~b.rd)      bus = rom_q;
 	else if (fast_sel & ~b.rd)     bus = fast_q;
+	else if (isa_rd & ~por)        bus = isa_q;
 	else                           bus = 8'hFF;
 assign cpu_di = bus;
 
@@ -272,13 +312,30 @@ logic [15:0] dac;
 logic        dac_l, dac_r, dac_step, blaster, beeper;
 logic  [4:0] dac_rate;
 logic signed [15:0] board_l, board_r, hq_l, hq_r;
+// The card at 0 dB: both DACs of a side at the full level are as loud as a full-scale Covox-Blaster
+logic signed [16:0] card_l, card_r;
+always_ff @(posedge clk)
+	case (gs_level)
+		2'd0: {card_l, card_r} <= {17'(gs_l) <<< 1, 17'(gs_r) <<< 1};
+		2'd1: {card_l, card_r} <= {17'(gs_l) <<< 2, 17'(gs_r) <<< 2};
+		2'd2: {card_l, card_r} <= {17'(gs_l), 17'(gs_r)};
+		2'd3: {card_l, card_r} <= {17'(gs_l >>> 1), 17'(gs_r >>> 1)};
+	endcase
+// HQ off: the card's sample of this moment beside the board's words, new once a sample of the board
+logic signed [15:0] raw_l, raw_r;
+function automatic logic signed [15:0] add(input logic signed [15:0] x, input logic signed [16:0] y);
+	logic signed [17:0] s;
+	s   = 18'(x) + 18'(y >>> 1);
+	add = s > 18'sd32767 ? 16'sh7FFF : s < -18'sd32768 ? 16'sh8000 : s[15:0];
+endfunction
+always_ff @(posedge clk) if (dac_r) {raw_l, raw_r} <= {add(board_l, card_l), add(board_r, card_r)};
 hq_sprinter hq
 (
-	.clk_sys(clk), .clk_aud, .reset(power_on), .lvl_a, .lvl_b, .lvl_c, .dac, .dac_l, .dac_r, .dac_step, .dac_rate, .blaster, .beeper,
+	.clk_sys(clk), .clk_aud, .reset(power_on), .lvl_a, .lvl_b, .lvl_c, .dac, .dac_l, .dac_r, .dac_step, .dac_rate, .blaster, .beeper, .card_l, .card_r,
 	.smooth(pcm_smooth), .dac_table(ay_table), .stereo(ay_stereo), .voicing(ay_voicing), .punch(ay_punch), .fir(ay_fir), .dc_filter(ay_dc),
 	 .room(ay_room),
 	.out_l(hq_l), .out_r(hq_r)
 );
-always_ff @(posedge clk_aud) {audio_l, audio_r} <= hq_audio ? {hq_l, hq_r} : {board_l, board_r};
+always_ff @(posedge clk_aud) {audio_l, audio_r} <= hq_audio ? {hq_l, hq_r} : {raw_l, raw_r};
 
 endmodule
